@@ -556,12 +556,51 @@ function decodeData(str){
   catch(e){ return null; }
 }
 
+/* ---- 短いリンク用（ポーズは番号だけ送る） ---- */
+function b64url(json){
+  return btoa(unescape(encodeURIComponent(json))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function b64urlDecode(str){
+  var s=str.replace(/-/g,'+').replace(/_/g,'/');
+  while(s.length%4){ s+='='; }
+  return decodeURIComponent(escape(atob(s)));
+}
+function encodeCompact(data){
+  var its=data.items.map(function(it){
+    for(var i=0;i<PRESETS.length;i++){
+      var p=PRESETS[i];
+      if(p.name===it.name){
+        if((p.time||"")===(it.time||"") && (p.note||"")===(it.note||"")) return i;
+        return [i, it.time||"", it.note||""];
+      }
+    }
+    return [it.name, it.time||"", it.note||""];
+  });
+  var obj={};
+  if(data.name) obj.n=data.name;
+  if(data.date) obj.d=data.date;
+  if(data.msg)  obj.m=data.msg;
+  obj.i=its;
+  return b64url(JSON.stringify(obj));
+}
+function decodeCompact(str){
+  try{
+    var obj=JSON.parse(b64urlDecode(str));
+    var items=(obj.i||[]).map(function(e){
+      if(typeof e==='number'){ var p=PRESETS[e]||{}; return {name:p.name||"？",time:p.time||"",note:p.note||""}; }
+      if(typeof e[0]==='number'){ var p2=PRESETS[e[0]]||{}; return {name:p2.name||"？",time:e[1]||"",note:e[2]||""}; }
+      return {name:String(e[0]),time:e[1]||"",note:e[2]||""};
+    });
+    return {name:obj.n||"",date:obj.d||"",msg:obj.m||"",items:items};
+  }catch(e){ return null; }
+}
+
 function makeLink(){
   var data=gatherData();
   if(data.items.length===0){ toast("先にポーズを追加してください"); return; }
   var base=location.origin+location.pathname;
   if(location.protocol==='blob:'||location.origin==='null'){ base=location.href.split('#')[0]; }
-  var url=base+"#h="+encodeData(data);
+  var url=base+"#k="+encodeCompact(data);
   var txt=buildShortText(url);
   shareOrCopy(txt,"リンクを送ります！");
 }
@@ -761,6 +800,15 @@ function tryUnlock(){
 
   // 生徒さんが宿題リンクを開いた場合 → 合言葉なしで宿題を表示
   var hash=location.hash;
+  if(hash && hash.indexOf('k=')>-1){
+    var rawK=hash.split('k=')[1];
+    var dataK=decodeCompact(rawK);
+    if(dataK && dataK.items && dataK.items.length){
+      document.getElementById('backWrap').style.display='none';
+      renderStudent(dataK);
+      return;
+    }
+  }
   if(hash && hash.indexOf('h=')>-1){
     var raw=hash.split('h=')[1];
     var data=decodeData(raw);
