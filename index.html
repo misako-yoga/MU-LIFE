@@ -15,8 +15,9 @@
 <meta property="og:locale" content="ja_JP">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#E9ECE4">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌿</text></svg>">
-<link rel="apple-touch-icon" href="images/icon.jpg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" href="favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
@@ -239,6 +240,26 @@
     .breath{animation:none;transform:scale(1);}
     *{transition:none!important;}
   }
+
+  /* ---------- BGM (還るセルフ) ---------- */
+  .bgm-card{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;}
+  .bgm-toggle{width:100%;border:none;background:none;font-family:var(--font-body);font-size:15px;font-weight:700;color:var(--sage-deep);padding:16px;cursor:pointer;}
+  .bgm-body{display:none;padding:0 12px 12px;}
+  .bgm-body.open{display:block;}
+  .bgm-body iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;display:block;}
+  .bgm-note{margin:8px 2px 0;font-size:11.5px;color:var(--ink-soft);text-align:center;}
+
+  /* ---------- 練習記録カレンダー ---------- */
+  .cal-card{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 14px;}
+  .cal-title{margin:0 0 10px;text-align:center;font-family:var(--font-display);font-size:17px;color:var(--ink);}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;}
+  .cal-dow{color:var(--ink-soft);font-size:11px;padding:2px 0;}
+  .cal-day{padding:5px 0 3px;border-radius:10px;min-height:40px;font-size:13px;}
+  .cal-day .n{display:block;line-height:1.2;}
+  .cal-day .m{display:block;font-size:14px;line-height:1.4;min-height:20px;}
+  .cal-day.lesson{background:#E3F0E7;}
+  .cal-day.today{outline:2px solid var(--sage);outline-offset:-2px;}
+  .cal-legend{margin:10px 0 0;text-align:center;font-size:11.5px;color:var(--ink-soft);}
 </style>
 </head>
 <body>
@@ -322,6 +343,11 @@
       <p class="s-msg" id="sMsg"></p>
     </div>
 
+    <div class="bgm-card">
+      <button class="bgm-toggle" id="bgmToggle" onclick="toggleBGM()">🎵 BGMをかける（還るセルフ）</button>
+      <div class="bgm-body" id="bgmBody"></div>
+    </div>
+
     <p class="s-progress" id="sProgress"></p>
     <div class="s-bar"><i id="sBarFill"></i></div>
 
@@ -330,6 +356,12 @@
     <div class="s-done-card" id="sDone">
       <p class="big">おつかれさまでした 🍵</p>
       <p class="sub">ゆっくり休んでくださいね</p>
+    </div>
+
+    <div class="cal-card">
+      <p class="cal-title" id="calTitle"></p>
+      <div class="cal-grid" id="calGrid"></div>
+      <p class="cal-legend">🧘 レッスン日（第2・4木曜）　🌸 おうちヨガした日</p>
     </div>
 
     <div id="backWrap" style="text-align:center;">
@@ -539,6 +571,7 @@ function renderStudent(data){
     document.getElementById('sProgress').textContent=done+" / "+total+" 完了";
     document.getElementById('sBarFill').style.width=(total?Math.round(done/total*100):0)+"%";
     document.getElementById('sDone').classList.toggle('show', done===total && total>0);
+    if(done===total && total>0){ addStamp(); }
   }
 
   data.items.forEach(function(it,i){
@@ -575,6 +608,7 @@ function renderStudent(data){
   });
 
   updateProgress();
+  renderCalendar();
 }
 
 function fmt(s){ var m=Math.floor(s/60), ss=s%60; return m+":"+(ss<10?"0":"")+ss; }
@@ -618,6 +652,67 @@ function backToBuild(){
   document.getElementById('studentView').style.display='none';
   document.getElementById('buildView').style.display='block';
   window.scrollTo(0,0);
+}
+
+/* ---------------- BGM (還るセルフ) ---------------- */
+var BGM_LIST_URL="https://www.youtube-nocookie.com/embed/videoseries?list=UU9ksnfEjWyrACimqS9s8OnQ";
+var bgmLoaded=false;
+function toggleBGM(){
+  var body=document.getElementById('bgmBody');
+  var btn=document.getElementById('bgmToggle');
+  if(!bgmLoaded){
+    var f=document.createElement('iframe');
+    f.src=BGM_LIST_URL;
+    f.allow="autoplay; encrypted-media; picture-in-picture";
+    f.setAttribute('allowfullscreen','');
+    var note=document.createElement('p');
+    note.className='bgm-note';
+    note.textContent='▶を押すと音楽が流れます。そのままヨガをどうぞ🌿';
+    body.appendChild(f); body.appendChild(note);
+    bgmLoaded=true;
+  }
+  var open=body.classList.toggle('open');
+  btn.textContent=open?'🎵 BGMをとじる':'🎵 BGMをかける（還るセルフ）';
+}
+
+/* ---------------- 練習記録カレンダー ---------------- */
+var STAMP_KEY="mu_yoga_stamps";
+function getStamps(){ try{ return JSON.parse(localStorage.getItem(STAMP_KEY))||[]; }catch(e){ return []; } }
+function saveStamps(a){ try{ localStorage.setItem(STAMP_KEY,JSON.stringify(a)); }catch(e){} }
+function dateKey(d){ return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
+function addStamp(){
+  var k=dateKey(new Date());
+  var s=getStamps();
+  if(s.indexOf(k)===-1){
+    s.push(k); saveStamps(s); renderCalendar();
+    setTimeout(function(){ toast("🌸 今日の記録をつけました"); },600);
+  }
+}
+function lessonDays(y,m){
+  var res=[],count=0,last=new Date(y,m+1,0).getDate();
+  for(var d=1;d<=last;d++){
+    if(new Date(y,m,d).getDay()===4){ count++; if(count===2||count===4){ res.push(d); } }
+  }
+  return res;
+}
+function renderCalendar(){
+  var grid=document.getElementById('calGrid'); if(!grid){ return; }
+  var now=new Date(), y=now.getFullYear(), m=now.getMonth();
+  document.getElementById('calTitle').textContent=y+"年 "+(m+1)+"月";
+  var stamps=getStamps(), lessons=lessonDays(y,m);
+  var dows=["日","月","火","水","木","金","土"], html="";
+  for(var i=0;i<7;i++){ html+='<div class="cal-dow">'+dows[i]+'</div>'; }
+  var first=new Date(y,m,1).getDay();
+  for(var b=0;b<first;b++){ html+='<div></div>'; }
+  var last=new Date(y,m+1,0).getDate();
+  for(var d=1;d<=last;d++){
+    var k=dateKey(new Date(y,m,d)), cls="cal-day";
+    if(lessons.indexOf(d)>-1){ cls+=" lesson"; }
+    if(d===now.getDate()){ cls+=" today"; }
+    var mark=stamps.indexOf(k)>-1?"🌸":(lessons.indexOf(d)>-1?"🧘":"");
+    html+='<div class="'+cls+'"><span class="n">'+d+'</span><span class="m">'+mark+'</span></div>';
+  }
+  grid.innerHTML=html;
 }
 
 /* ---------------- passcode (先生用) ---------------- */
