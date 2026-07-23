@@ -664,6 +664,44 @@ function renderStudent(data){
 
 function fmt(s){ var m=Math.floor(s/60), ss=s%60; return m+":"+(ss<10?"0":"")+ss; }
 
+/* ---------------- やさしい音（鈴・ベル系） ---------------- */
+var _actx=null;
+function getActx(){
+  if(!_actx){
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(AC) _actx=new AC();
+  }
+  if(_actx && _actx.state==='suspended'){ _actx.resume(); }
+  return _actx;
+}
+function playBellTone(ctx,freq,startTime,dur,gainPeak){
+  var osc=ctx.createOscillator();
+  var gain=ctx.createGain();
+  osc.type='sine';
+  osc.frequency.setValueAtTime(freq,startTime);
+  gain.gain.setValueAtTime(0,startTime);
+  gain.gain.linearRampToValueAtTime(gainPeak,startTime+0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001,startTime+dur);
+  osc.connect(gain); gain.connect(ctx.destination);
+  osc.start(startTime); osc.stop(startTime+dur+0.05);
+}
+/* タイマー終了音：ふわっと軽いベル（2音、ストレスのない柔らかさ） */
+function playTimerChime(){
+  var ctx=getActx(); if(!ctx) return;
+  var t=ctx.currentTime;
+  playBellTone(ctx,880,t,1.1,0.16);
+  playBellTone(ctx,1318.5,t+0.12,1.3,0.10);
+}
+/* 桜スタンプ音：キラリンと上昇する鈴の音 */
+function playSakuraSparkle(){
+  var ctx=getActx(); if(!ctx) return;
+  var t=ctx.currentTime;
+  var notes=[1046.5,1318.5,1568,2093];
+  notes.forEach(function(f,idx){
+    playBellTone(ctx,f,t+idx*0.07,0.9,0.11);
+  });
+}
+
 function setupTimer(i,secs){
   var btn=document.getElementById('ts'+i);
   var wrap=document.getElementById('tw'+i);
@@ -675,13 +713,14 @@ function setupTimer(i,secs){
       return;
     }
     clearTimeout(resetTO);
+    getActx();
     running=true; wrap.classList.add('open'); btn.textContent='⏸ 一時停止';
     disp.textContent=fmt(remaining);
     iv=setInterval(function(){
       remaining--; disp.textContent=fmt(Math.max(remaining,0));
       if(remaining<=0){
         clearInterval(iv); running=false; btn.textContent='▷ もう一度';
-        disp.textContent='✓'; toast("おつかれさま！");
+        disp.textContent='✓'; toast("おつかれさま！"); playTimerChime();
         remaining=secs;
         resetTO=setTimeout(function(){ wrap.classList.remove('open'); disp.textContent=fmt(secs); },1800);
       }
@@ -735,7 +774,7 @@ function addStamp(){
   var k=dateKey(new Date());
   var s=getStamps();
   if(s.indexOf(k)===-1){
-    s.push(k); saveStamps(s); renderCalendar();
+    s.push(k); saveStamps(s); renderCalendar(); playSakuraSparkle();
     setTimeout(function(){ toast("🌸 今日の記録をつけました"); },600);
   }
 }
